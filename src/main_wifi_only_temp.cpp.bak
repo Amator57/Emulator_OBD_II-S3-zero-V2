@@ -1,0 +1,89 @@
+#include <Arduino.h>
+#include <WiFi.h>
+
+const char* ap_ssid = "OBD-II-Emulator-B";
+const char* ap_password = "987654321";
+
+String wifi_ssid = ""; // Leave empty to force AP mode
+String wifi_password = "";
+String wifi_static_ip = "192.168.1.230";
+String wifi_static_gw = "192.168.1.1";
+String wifi_static_sn = "255.255.255.0";
+
+void setup() {
+  Serial.begin(115200);
+  delay(500);
+  Serial.println("\n\n=== WiFi-only mode ===");
+
+  bool connected = false;
+  if (wifi_ssid.length() > 0) {
+    Serial.printf("Connecting to WiFi STA: %s\n", wifi_ssid.c_str());
+    WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
+
+    IPAddress local_IP, gateway, subnet;
+    if (local_IP.fromString(wifi_static_ip) && gateway.fromString(wifi_static_gw) && subnet.fromString(wifi_static_sn)) {
+      if (!WiFi.config(local_IP, gateway, subnet)) {
+        Serial.println("STA Failed to configure Static IP");
+      }
+    }
+
+    WiFi.begin(wifi_ssid.c_str(), wifi_password.c_str());
+    unsigned long start = millis();
+    Serial.print("Connecting");
+    while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) {
+      Serial.print(".");
+      delay(500);
+    }
+
+    if (WiFi.status() == WL_CONNECTED) {
+      connected = true;
+      Serial.println("\nWiFi Connected!");
+      Serial.print("IP: "); Serial.println(WiFi.localIP());
+    } else {
+      Serial.println("\nSTA connection failed. Falling back to AP mode.");
+    }
+  } else {
+    Serial.println("No STA SSID configured, using AP mode.");
+  }
+
+  if (!connected) {
+    WiFi.disconnect(true, true);
+    delay(100);
+    WiFi.mode(WIFI_AP);
+
+    IPAddress apIP(192, 168, 4, 1);
+    IPAddress apGateway(192, 168, 4, 1);
+    IPAddress apSubnet(255, 255, 255, 0);
+    if (WiFi.softAPConfig(apIP, apGateway, apSubnet)) {
+      Serial.println("AP config succeeded.");
+    } else {
+      Serial.println("AP config failed!");
+    }
+
+    if (WiFi.softAP(ap_ssid, ap_password)) {
+      Serial.printf("AP started: %s\n", ap_ssid);
+      Serial.print("AP IP: "); Serial.println(WiFi.softAPIP());
+    } else {
+      Serial.println("AP start failed");
+    }
+  }
+
+  Serial.println("Setup complete - WiFi ready.\n");
+}
+
+void loop() {
+  // Keep WiFi alive by calling delay
+  delay(1000);
+  
+  // Optional: Print WiFi status every 5 seconds
+  static unsigned long last_status = 0;
+  if (millis() - last_status > 5000) {
+    if (WiFi.status() == WL_CONNECTED) {
+      Serial.printf("WiFi STA: Connected to %s, IP: %s\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
+    } else {
+      Serial.printf("WiFi AP: IP %s, Devices: %d\n", WiFi.softAPIP().toString().c_str(), WiFi.softAPgetStationNum());
+    }
+    last_status = millis();
+  }
+}
