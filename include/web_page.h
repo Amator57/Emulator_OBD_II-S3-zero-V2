@@ -700,6 +700,9 @@ const char index_html[] PROGMEM = R"rawliteral(
 
             if (pageId === 'page-live') {
                 setTimeout(resizeCanvas, 50); // Redraw chart when its tab is shown (after layout)
+                if (!websocket || websocket.readyState === WebSocket.CLOSED || websocket.readyState === WebSocket.CLOSING) {
+                    initWebSocket();
+                }
             }
         }
 
@@ -1020,6 +1023,8 @@ const char index_html[] PROGMEM = R"rawliteral(
 
         let gateway = `ws://${window.location.hostname}/ws`;
         let websocket;
+        let reconnectTimer = null;
+        let reconnectAttempts = 0;
 
         let currentDtc = ['P', '0', '1', '0', '1'];
         const dtcChars = [
@@ -1162,20 +1167,58 @@ const char index_html[] PROGMEM = R"rawliteral(
         }
 
         function initWebSocket() {
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+            if (websocket && websocket.readyState !== WebSocket.CLOSED && websocket.readyState !== WebSocket.CLOSING) {
+                websocket.close();
+            }
+
             console.log('Trying to open a WebSocket connection...');
+            const statusDiv = document.getElementById('status');
+            if (statusDiv) {
+                statusDiv.textContent = 'Connecting Live Data...';
+                statusDiv.style.color = 'blue';
+            }
+
             websocket = new WebSocket(gateway);
             websocket.onopen    = onOpen;
             websocket.onclose   = onClose;
+            websocket.onerror   = onError;
             websocket.onmessage = onMessage;
         }
 
         function onOpen(event) {
             console.log('Connection opened');
+            reconnectAttempts = 0;
+            const statusDiv = document.getElementById('status');
+            if (statusDiv) {
+                statusDiv.textContent = 'Live Data connected.';
+                statusDiv.style.color = 'green';
+                setTimeout(() => { statusDiv.textContent = ''; }, 2000);
+            }
+        }
+
+        function onError(event) {
+            console.log('WebSocket error', event);
+            const statusDiv = document.getElementById('status');
+            if (statusDiv) {
+                statusDiv.textContent = 'WebSocket error. Reconnecting...';
+                statusDiv.style.color = 'red';
+            }
         }
 
         function onClose(event) {
-            console.log('Connection closed');
-            setTimeout(initWebSocket, 2000); // Спробувати перепідключитися через 2 секунди
+            console.log('Connection closed', event);
+            const statusDiv = document.getElementById('status');
+            if (statusDiv) {
+                statusDiv.textContent = 'Live Data disconnected. Reconnecting...';
+                statusDiv.style.color = 'red';
+            }
+            reconnectAttempts++;
+            const delay = Math.min(10000, 2000 + reconnectAttempts * 1000);
+            reconnectTimer = setTimeout(initWebSocket, delay); // Спробувати перепідключитися із поступовим збільшенням інтервалу
         }
 
         function onMessage(event) {

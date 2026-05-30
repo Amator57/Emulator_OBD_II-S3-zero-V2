@@ -167,13 +167,30 @@ void notifyClients() {
 }
 
 void onWsEvent(AsyncWebSocket * server, AsyncWebSocketClient * client, AwsEventType type, void * arg, uint8_t *data, size_t len){
-  if(type == WS_EVT_CONNECT){
-    if (xSemaphoreTake(configMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        String state = getJsonState();
-        xSemaphoreGive(configMutex);
-        client->text(state);
+    switch(type) {
+        case WS_EVT_CONNECT: {
+            Serial.printf("WS: client connected, id=%u, ip=%s\n", client->id(), client->remoteIP().toString().c_str());
+            if (xSemaphoreTake(configMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+                    String state = getJsonState();
+                    xSemaphoreGive(configMutex);
+                    client->text(state);
+            }
+            break;
+        }
+        case WS_EVT_DISCONNECT: {
+            Serial.printf("WS: client disconnected, id=%u\n", client->id());
+            break;
+        }
+        case WS_EVT_DATA: {
+            // Optionally log received data length for debugging
+            Serial.printf("WS: data event from id=%u, len=%u\n", client->id(), (unsigned)len);
+            break;
+        }
+        default: {
+            Serial.printf("WS: event %d for client id=%u\n", (int)type, client ? client->id() : 0);
+            break;
+        }
     }
-  }
 }
 
 void setupWebServer() {

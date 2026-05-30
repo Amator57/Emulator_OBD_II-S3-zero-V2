@@ -1,4 +1,7 @@
 #include <Arduino.h>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <WiFi.h>
 #include <ESPAsyncWebServer.h>
 #include <driver/twai.h>
@@ -77,6 +80,7 @@ void saveWifi(String ssid, String pass, String ip, String gw, String sn);
 
 void setup() {
   Serial.begin(115200);
+  Serial.println("Booting..."); 
    delay(3000);
   Serial.println("OBD-II Emulator-B Starting...");
 
